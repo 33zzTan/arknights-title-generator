@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arknights Title Generator · 方舟标题界面生成器</title>
+<meta name="description" content="把任意照片做成《明日方舟》地区标题界面：冷调调色 + 顶部/底部压暗 + 完整 UI，纯前端、离线可用。">
+<style>
+  /* 本地字体：Noto Sans SC（=思源黑体同源，方舟中文主字库，OFL） */
+  @font-face{font-family:'AKCN';src:url('assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2') format('woff2');font-weight:400;font-style:normal;font-display:block}
+  @font-face{font-family:'AKCN';src:url('assets/fonts/noto-sans-sc-chinese-simplified-500-normal.woff2') format('woff2');font-weight:500;font-style:normal;font-display:block}
+  @font-face{font-family:'AKCN';src:url('assets/fonts/noto-sans-sc-chinese-simplified-700-normal.woff2') format('woff2');font-weight:700;font-style:normal;font-display:block}
+  @font-face{font-family:'AKLAT';src:url('assets/fonts/chakra-petch-latin-400-normal.woff2') format('woff2');font-weight:400;font-style:normal;font-display:block}
+  @font-face{font-family:'AKLAT';src:url('assets/fonts/chakra-petch-latin-700-normal.woff2') format('woff2');font-weight:700;font-style:normal;font-display:block}
+  :root{
+    --bg:#08090b; --panel:#0f1114; --line:#1e2229; --txt:#e8ebef; --dim:#7d8794;
+    --accent:#f2dc6a; --accent2:#9ad9ea;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);color:var(--txt);overflow:hidden;
+    font-family:"HarmonyOS Sans SC","Source Han Sans SC","Noto Sans SC","Microsoft YaHei",-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{display:flex;height:100%}
+
+  #panel{width:404px;flex:0 0 404px;height:100%;overflow-y:auto;background:var(--panel);
+    border-right:1px solid var(--line);padding:20px 18px 80px}
+  #panel::-webkit-scrollbar{width:7px}
+  #panel::-webkit-scrollbar-thumb{background:#242a33;border-radius:4px}
+
+  .brand{font-size:16px;font-weight:700;letter-spacing:1px}
+  .brand em{font-style:normal;color:var(--accent);font-size:10px;letter-spacing:3px;margin-left:7px;vertical-align:2px}
+  .sub{font-size:11px;color:#5f6875;line-height:1.8;margin:8px 0 18px;letter-spacing:.3px}
+
+  .grp{margin-bottom:16px;padding-bottom:14px;border-bottom:1px dashed #1c2128}
+  .grp:last-child{border:0}
+  .grp h3{margin:0 0 10px;font-size:10.5px;letter-spacing:3px;color:var(--dim);font-weight:600;display:flex;gap:8px;align-items:center}
+  .grp h3::after{content:"";flex:1;height:1px;background:#1a1f26}
+
+  .row{display:flex;align-items:center;justify-content:space-between;margin:9px 0 2px}
+  .row label{font-size:12px;color:#b9c1cb}
+  .row .val{font-size:10.5px;color:var(--accent2);font-family:ui-monospace,Consolas,monospace}
+  input[type=range]{-webkit-appearance:none;width:100%;height:2px;background:#252b34;outline:none;margin:4px 0 2px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
+    background:var(--accent2);cursor:pointer;box-shadow:0 0 0 3px rgba(154,217,234,.12)}
+
+  input[type=text],textarea{width:100%;background:#0a0c0f;border:1px solid #222831;border-radius:3px;color:var(--txt);
+    font-size:12px;padding:7px 8px;outline:none;font-family:inherit;line-height:1.65}
+  input[type=text]:focus,textarea:focus{border-color:#3a444f}
+  textarea{resize:vertical;min-height:88px}
+  .field{margin:9px 0}
+  .field > span{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.8px;margin-bottom:4px}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:5px}
+  button{background:#171b21;border:1px solid #262d36;color:var(--txt);font-size:12px;padding:9px 10px;
+    border-radius:3px;cursor:pointer;font-family:inherit;letter-spacing:.4px;transition:.15s}
+  button:hover{background:#1f252d;border-color:#39434f}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#191a10;font-weight:700}
+  button.primary:hover{background:#f7e88c}
+  button.wide{grid-column:1/-1}
+
+  .sw{display:flex;align-items:center;justify-content:space-between;margin:9px 0;cursor:pointer}
+  .sw span{font-size:12px;color:#b9c1cb}
+  .sw i{width:32px;height:17px;border-radius:9px;background:#232a33;position:relative;transition:.18s;flex:0 0 auto}
+  .sw i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#76818f;transition:.18s}
+  .sw.on i{background:rgba(242,220,106,.3)}
+  .sw.on i::after{left:17px;background:var(--accent)}
+
+  #stage{flex:1;height:100%;display:flex;align-items:center;justify-content:center;padding:22px;
+    background:radial-gradient(1100px 640px at 50% 42%,#12151a 0%,#08090b 72%)}
+  #wrap{position:relative;max-width:100%;max-height:100%;aspect-ratio:1888/1416;
+    box-shadow:0 22px 60px rgba(0,0,0,.7),0 0 0 1px #171c22}
+  #cv{display:block;width:100%;height:100%;background:#000}
+  #drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    color:#6a7482;font-size:13px;letter-spacing:2px;pointer-events:none;transition:opacity .2s;
+    background:linear-gradient(180deg,rgba(0,0,0,.62),rgba(0,0,0,.78))}
+  #drop.hide{opacity:0}
+  #drop em{font-style:normal;font-size:10px;letter-spacing:4px;color:#404954}
+  #drop .box{width:58px;height:58px;border:1px solid #333c48;transform:rotate(45deg);display:flex;align-items:center;justify-content:center}
+  #drop .box b{transform:rotate(-45deg);font-size:20px;color:#78838f;font-weight:300}
+  body.dragover #wrap{outline:2px dashed var(--accent);outline-offset:6px}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);background:#e9eff5;color:#0a0c0f;
+    font-size:12px;padding:8px 16px;border-radius:3px;opacity:0;transition:.25s;pointer-events:none;font-weight:600}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hint{font-size:10px;color:#4a545f;line-height:1.8;margin-top:6px}
+  #file{display:none}
+
+  /* 地名 + 城市选择器 */
+  .titlebar{display:flex;gap:6px;align-items:stretch}
+  .titlebar input{flex:1;min-width:0}
+  .picker{flex:0 0 36px;padding:0;font-size:11px;color:#9aa4b1;line-height:1}
+  .picker.open{background:var(--accent);border-color:var(--accent);color:#191a10}
+  .cities{display:none;flex-wrap:wrap;gap:6px;margin:9px 0 2px;padding:10px;border:1px dashed #242b34;border-radius:4px}
+  .cities.open{display:flex}
+  .chip{font-size:11.5px;padding:5px 10px;border-radius:3px;border:1px solid #2a313b;background:#12171e;
+    color:#c3cad4;cursor:pointer;font-family:inherit;transition:.12s;letter-spacing:.5px}
+  .chip:hover{border-color:#4b5763;color:#fff;background:#1b222b}
+
+  /* 折叠栏 */
+  details.grp{padding-bottom:12px}
+  details.grp > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:9px;
+    font-size:10.5px;letter-spacing:3px;color:var(--dim);font-weight:600;text-transform:uppercase;padding:2px 0}
+  details.grp > summary::-webkit-details-marker{display:none}
+  details.grp > summary::before{content:"▸";font-size:9px;color:#5d6773;transition:transform .15s;display:inline-block}
+  details.grp[open] > summary::before{transform:rotate(90deg)}
+  details.grp > summary::after{content:"";flex:1;height:1px;background:#1a1f26}
+  details.grp[open] > summary::after{background:#242b34}
+  details.grp[open] > summary{margin-bottom:12px;color:#aeb7c2}
+  details.grp > *:not(summary){animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <div class="brand">方舟标题界面<em>ARKNIGHTS</em></div>
+    <div class="sub">按原作界面 1:1 复刻：1888×1416 画布、实测字号与坐标、顶部/底部压暗、金色菱形 START。</div>
+
+    <div class="grp">
+      <h3>素材</h3>
+      <div class="btns">
+        <button class="wide primary" id="btnPick">选择照片 / 拖入</button>
+        <button id="btnSample">示例底图</button>
+        <button id="btnReset">恢复默认</button>
+      </div>
+      <input type="file" id="file" accept="image/*">
+      <div class="hint">照片只在你的浏览器里处理，不上传、不联网。</div>
+    </div>
+
+    <details class="grp" id="foldFilter">
+      <summary>调整图片</summary>
+      <div class="row"><label>滤镜强度</label><span class="val" id="v_strength">100%</span></div>
+      <input type="range" id="strength" min="0" max="100" value="100">
+      <div class="row"><label>对比</label><span class="val" id="v_contrast">45</span></div>
+      <input type="range" id="contrast" min="0" max="100" value="45">
+      <div class="row"><label>冷调</label><span class="val" id="v_cool">62</span></div>
+      <input type="range" id="cool" min="0" max="100" value="62">
+      <div class="row"><label>饱和度</label><span class="val" id="v_sat">30</span></div>
+      <input type="range" id="sat" min="0" max="100" value="30">
+      <div class="row"><label>亮度</label><span class="val" id="v_exp">-8</span></div>
+      <input type="range" id="exp" min="-50" max="50" value="-8">
+      <div class="row"><label>颗粒</label><span class="val" id="v_grain">16</span></div>
+      <input type="range" id="grain" min="0" max="100" value="16">
+    </details>
+
+    <details class="grp" id="foldMask">
+      <summary>蒙版</summary>
+      <div class="sw on" id="swTop"><span>顶部压暗</span><i></i></div>
+      <div class="sw on" id="swBottom"><span>底部压暗</span><i></i></div>
+      <div class="sw on" id="swVig"><span>四周暗角</span><i></i></div>
+      <div class="sw" id="swGrainMask"><span>整幅颗粒</span><i></i></div>
+    </details>
+
+    <details class="grp" id="foldUI">
+      <summary>元素开关</summary>
+      <div class="sw on" id="swUI"><span>显示全部 UI</span><i></i></div>
+      <div class="sw on" id="swStart"><span>金色 START 菱形</span><i></i></div>
+      <div class="sw on" id="swBadge"><span>适龄徽标</span><i></i></div>
+    </details>
+
+    <div class="grp">
+      <h3>文案</h3>
+      <div class="field">
+        <span>地名</span>
+        <div class="titlebar">
+          <input type="text" id="title" value="" placeholder="自己填，或点右边 ▾ 选城市">
+          <button class="picker" id="btnCity" title="展开城市预设">▾</button>
+        </div>
+      </div>
+      <div id="cities" class="cities"></div>
+      <div class="field"><span>说明（140–170 字刚好四行）</span><textarea id="desc" placeholder="留空则不显示说明"></textarea></div>
+    </div>
+
+    <div class="grp">
+      <h3>导出</h3>
+      <div class="btns">
+        <button class="primary wide" id="btnExport2">导出 PNG（3776×2832）</button>
+        <button class="wide" id="btnExport1">导出 PNG（1888×1416）</button>
+      </div>
+      <div class="hint">2× 适合发抖音图文，1× 适合当封面。</div>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="wrap">
+      <canvas id="cv" width="1416" height="1062"></canvas>
+      <div id="drop">
+        <div class="box"><b>+</b></div>
+        <div>把照片拖进来</div>
+        <em>OR CLICK TO CHOOSE</em>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+<script src="presets/presets.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ================= 参考系 =================
+   一切坐标都以参考图 1888×1416 为基准，绘制时按比例缩放。
+   这样导出的任何尺寸都和参考图完全同构。 */
+var REF_W = 1888, REF_H = 1416;
+
+/* 量自参考图的几何（像素 @1888×1416） */
+var G = {
+  pill1:   { x: 22,  y: 91,  w: 172, h: 45 },     // 清除缓存
+  pill2:   { x: 215, y: 91,  w: 172, h: 45 },     // 网络检测
+  btnText: { size: 26, y: 123 },                  // 文字基线（胶囊内居中）
+  ver:     { x: 60,  y: 157, size: 22.4 },
+  icp:     { x: 1780, y: 99, size: 20.3 },
+  title:   { x: 213, y: 1138, size: 60.4, sx: 0.995 },
+  body:    { x: 374, yTop: 1069, size: 29.3, pitch: 39.7, maxW: 1300 },
+  badge:   { x: 1796, y: 74, w: 70, h: 87 },
+  diamond: { cx: 943.5, cy: 1312.5, rx: 55, ry: 53 }
+};
+
+var COL = {
+  text: "rgba(255,255,255,.94)",
+  textDim: "rgba(255,255,255,.70)",
+  pill: "#2a2a2a",
+  gold: "#f7e463",
+  badgeBlue: "#3c8bc7",
+  badgeBorder: "#f4f4f0"
+};
+
+var S = {
+  strength:1, contrast:0.45, cool:0.62, sat:0.30, exp:-0.08, grain:0.16,
+  mTop:true, mBottom:true, mVig:true, mGrain:false,
+  ui:true, start:true, badge:true,
+  title:"",
+  desc:"",
+  btns:"清除缓存 / 网络检测",
+  ver:"Ver:2.8.01",
+  icp:"沪ICP备17022476号-8A",
+  startText:"START",
+  age:"12+",
+  base:null            // 参考图对照模式
+};
+
+var FONT = '"AKCN","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif';
+var LAT  = '"AKLAT",' + FONT;
+
+var cv  = document.getElementById("cv");
+var ctx = cv.getContext("2d");
+var PREVIEW_K = 0.75;             // 预览缩放
+var img = null;
+var pending = false;
+
+/* ---------- 噪声 ---------- */
+var NZ = 512, noise = new Float32Array(NZ*NZ);
+(function(){ var s=1337; for(var i=0;i<NZ*NZ;i++){ s=(s*1664525+1013904223)>>>0; noise[i]=s/4294967295-0.5; } })();
+
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+/* ================= 调色 ================= */
+function buildLUT(p){
+  var lut = new Float32Array(256);
+  var lift = p.lift, c = p.contrast, gain = p.gain;
+  for (var i=0;i<256;i++){
+    var x = (i/255)*gain;
+    x = x*(1-lift) + lift*0.55;
+    var s = x*x*(3-2*x);
+    x = x*(1-c) + s*c;
+    x = x - 0.16*x*x*x;
+    lut[i] = x;
+  }
+  return lut;
+}
+
+function gradePixels(data, w, h){
+  var lut = buildLUT({
+    contrast: S.contrast,
+    lift: 0.02 + 0.05*(1-S.contrast),
+    gain: 1 + S.exp
+  });
+  var sat = S.sat, cool = S.cool, str = S.strength, grain = S.grain*0.10;
+  var shR=-0.055, shG=0.008, shB=0.075, hiR=-0.030, hiG=0.004, hiB=0.038;
+  var d = data, i = 0;
+  for (var y=0;y<h;y++){
+    for (var x=0;x<w;x++){
+      i = (y*w + x) << 2;
+      var r0=d[i], g0=d[i+1], b0=d[i+2];
+      var r=lut[r0], g=lut[g0], b=lut[b0];
+      var lum = 0.2126*r + 0.7152*g + 0.0722*b;
+      r = lum + (r-lum)*sat; g = lum + (g-lum)*sat; b = lum + (b-lum)*sat;
+      var t = lum*lum*(3-2*lum), o = 1-t;
+      r += (shR*o + hiR*t)*cool;
+      g += (shG*o + hiG*t)*cool;
+      b += (shB*o + hiB*t)*cool;
+      if (grain > 0){
+        var nz = noise[((y & 511)<<9) + (x & 511)] * grain * 2;
+        nz *= 0.35 + 0.65*(1 - Math.abs(lum*2-1));
+        r += nz; g += nz; b += nz;
+      }
+      if (str < 1){
+        r = (r0 + (r*255 - r0)*str)/255;
+        g = (g0 + (g*255 - g0)*str)/255;
+        b = (b0 + (b*255 - b0)*str)/255;
+      }
+      d[i]   = r<=0?0:r>=1?255:r*255;
+      d[i+1] = g<=0?0:g>=1?255:g*255;
+      d[i+2] = b<=0?0:b>=1?255:b*255;
+    }
+  }
+  return data;
+}
+
+/* ================= 绘制 ================= */
+function drawCover(g, w, h, im){
+  var iw = im.width, ih = im.height;
+  var s = Math.max(w/iw, h/ih);
+  g.drawImage(im, (w-iw*s)/2, (h-ih*s)/2, iw*s, ih*s);
+}
+
+function drawPhotoLayer(g, k){
+  // 照片铺满 1888×1416，再整体调色
+  var pw = Math.round(REF_W*k), ph = Math.round(REF_H*k);
+  var t = document.createElement("canvas");
+  t.width = pw; t.height = ph;
+  var tg = t.getContext("2d", { willReadFrequently:true });
+  tg.fillStyle = "#000"; tg.fillRect(0,0,pw,ph);
+  var src = S.base ? S.base : img;
+  if (src) drawCover(tg, pw, ph, src);
+  if (src && !S.base && S.strength > 0){
+    var id = tg.getImageData(0,0,pw,ph);
+    gradePixels(id.data, pw, ph);
+    tg.putImageData(id,0,0);
+  }
+  g.drawImage(t, 0, 0, REF_W, REF_H);
+}
+
+/* 参考图顶部是 0..183 的实心黑带，184 处直接切到照片 */
+function maskTop(g){
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, REF_W, 183);
+  var gr = g.createLinearGradient(0, 183, 0, 196);
+  gr.addColorStop(0, "rgba(0,0,0,.90)");
+  gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 183, REF_W, 13);
+}
+
+function maskBottom(g){
+  var y0 = 700, y1 = 1247;
+  var gr = g.createLinearGradient(0, y0, 0, y1);
+  gr.addColorStop(0, "rgba(0,0,0,0)");
+  gr.addColorStop(0.35, "rgba(0,0,0,.18)");
+  gr.addColorStop(0.62, "rgba(0,0,0,.45)");
+  gr.addColorStop(0.84, "rgba(0,0,0,.74)");
+  gr.addColorStop(1, "rgba(0,0,0,.94)");
+  g.fillStyle = gr;
+  g.fillRect(0, y0, REF_W, REF_H - y0);
+  g.fillStyle = "#000";
+  g.fillRect(0, 1247, REF_W, REF_H - 1247);
+}
+
+/* 方舟不用圆形暗角：靠整屏 0deg 压暗 + 左右 mask 式渐隐 */
+function maskVignette(g){
+  // 整屏：下透明 → 中 .6 → 上 .8（官网 .hero::before 同款）
+  var full = g.createLinearGradient(0, REF_H, 0, 0);
+  full.addColorStop(0, "rgba(0,0,0,0)");
+  full.addColorStop(0.55, "rgba(0,0,0,.10)");
+  full.addColorStop(1, "rgba(0,0,0,.55)");
+  g.fillStyle = full; g.fillRect(0,0,REF_W,REF_H);
+
+  // 左右边缘 20% 渐隐（遮罩感）
+  var lw = REF_W*0.20;
+  var l = g.createLinearGradient(0,0,lw,0);
+  l.addColorStop(0,"rgba(0,0,0,.55)"); l.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle = l; g.fillRect(0,0,lw,REF_H);
+  var r = g.createLinearGradient(REF_W,0,REF_W-lw,0);
+  r.addColorStop(0,"rgba(0,0,0,.55)"); r.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle = r; g.fillRect(REF_W-lw,0,lw,REF_H);
+}
+
+function grainWash(g){
+  var rr = g.createPattern(makeNoiseTile(), "repeat");
+  g.save(); g.globalAlpha = 0.055; g.fillStyle = rr; g.fillRect(0,0,REF_W,REF_H); g.restore();
+}
+var _noiseTile = null;
+function makeNoiseTile(){
+  if (_noiseTile) return _noiseTile;
+  var c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  var x = c.getContext("2d"); var d = x.createImageData(256,256);
+  for (var i=0;i<256*256;i++){
+    var v = 128 + (noise[i % (256*256)] * 255 * 0.5);
+    d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255;
+  }
+  x.putImageData(d,0,0);
+  _noiseTile = c; return c;
+}
+
+function setSpacing(c, s){ try { c.letterSpacing = s; } catch(e){} }
+
+/* 中文避头尾：这些字符不许出现在行首（用悬挂处理） */
+var NO_START = "。，、；：！？）》」』】〕〉…·—～％‰℃";
+
+function wrapText(c, text, maxW){
+  var out = [], paras = String(text).split("\n");
+  for (var p=0;p<paras.length;p++){
+    var par = paras[p]; if (!par){ out.push(""); continue; }
+    var line = "";
+    for (var i=0;i<par.length;i++){
+      var ch = par.charAt(i);
+      var t = line + ch;
+      if (c.measureText(t).width > maxW && line){
+        if (NO_START.indexOf(ch) >= 0){ out.push(t); line = ""; continue; }
+        out.push(line); line = ch;
+      } else line = t;
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+function drawPills(g){
+  var parts = String(S.btns).split("/").map(function(s){ return s.trim(); }).filter(Boolean);
+  var rects = [G.pill1, G.pill2];
+  g.save();
+  setSpacing(g, "0px");
+  g.fillStyle = COL.pill;
+  for (var i=0;i<parts.length && i<2;i++){
+    var r = rects[i];
+    roundRect(g, r.x, r.y, r.w, r.h, r.h/2);
+    g.fill();
+  }
+  g.fillStyle = COL.text;
+  g.font = "400 " + G.btnText.size + "px " + FONT;
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  for (var j=0;j<parts.length && j<2;j++){
+    var rr = rects[j];
+    g.fillText(parts[j], rr.x + rr.w/2, G.btnText.y);
+  }
+  g.restore();
+}
+
+function roundRect(g,x,y,w,h,r){
+  g.beginPath();
+  g.moveTo(x+r,y); g.lineTo(x+w-r,y); g.quadraticCurveTo(x+w,y,x+w,y+r);
+  g.lineTo(x+w,y+h-r); g.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  g.lineTo(x+r,y+h); g.quadraticCurveTo(x,y+h,x,y+h-r);
+  g.lineTo(x,y+r); g.quadraticCurveTo(x,y,x+r,y);
+  g.closePath();
+}
+
+/* 实测：外框 (1796,73)-(1864,161) 69x89 白描边 4/3/6/2 圆角4
+   蓝面板 (1798,77)-(1862,146) 65x70 圆角7 #3A8ACB
+   12+ ink 47x27 @(1808,94)；CADPA 44x9 @(1809,131)；适龄提示 56x15 @(1803,147) 黑底白字 */
+function drawBadge(g){
+  g.save();
+  // 白色底（描边）
+  roundRect(g, 1795, 72, 70, 89, 4);
+  g.fillStyle = "#f2f4f5"; g.fill();
+
+  // 蓝面板（下方留出白条 147..160）
+  roundRect(g, 1798, 77, 64, 69, 7);
+  g.fillStyle = "#3a8acb"; g.fill();
+
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.fillStyle = "#fff";
+
+  // 12+
+  setSpacing(g, "0px");
+  g.font = "700 38px " + LAT;
+  g.fillText(S.age, 1831, 120);
+
+  // CADPA
+  g.font = "700 12.4px " + LAT;
+  setSpacing(g, "0.5px");
+  g.fillText("CADPA", 1830.5, 139);
+
+  // 适龄提示（白条上的深色字）
+  g.fillStyle = "#3a4046";
+  g.font = "700 15px " + FONT;
+  setSpacing(g, "0px");
+  g.fillText("适龄提示", 1830.5, 160);
+  g.restore();
+}
+
+/* 实测：外圈 4.2px 暗金 (942,1256)-(999,1312)-(942,1365)-(887,1313)
+   内圈 6px 亮金 (943,1275)-(980,1312)-(943,1350)-(905,1312)
+   内腔是一枚实心小菱形 + START 文字，不是播放三角 */
+function diamondPath(g, t, r, b, l){
+  g.beginPath();
+  g.moveTo(t[0], t[1]);
+  g.lineTo(r[0], r[1]);
+  g.lineTo(b[0], b[1]);
+  g.lineTo(l[0], l[1]);
+  g.closePath();
+}
+
+function drawDiamond(g){
+  g.save();
+  g.lineJoin = "miter";
+  // 外圈（暗金、细）
+  g.strokeStyle = "#7d732a";
+  g.lineWidth = 4.2;
+  diamondPath(g, [942,1258.5], [996.5,1312], [942,1362.5], [889.5,1313]);
+  g.stroke();
+  // 内圈（亮金、粗）
+  g.strokeStyle = "#e8d34b";
+  g.lineWidth = 6;
+  diamondPath(g, [943,1277], [978,1312], [943,1348], [907,1312]);
+  g.stroke();
+
+  // 内腔实心小菱形 11x10 @(939,1299)
+  g.fillStyle = "#f2dd58";
+  g.beginPath();
+  g.moveTo(944.5, 1294.5);
+  g.lineTo(950, 1304);
+  g.lineTo(944.5, 1313.5);
+  g.lineTo(939, 1304);
+  g.closePath();
+  g.fill();
+
+  // START 文字（ink 39x10 @921,1313）
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.fillStyle = "#f2dd58";
+  setSpacing(g, "0.8px");
+  g.font = "600 13.6px " + LAT;
+  g.fillText(S.startText, 941, 1323);
+  g.restore();
+}
+
+function drawTitleAndBody(g){
+  g.save();
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+  g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 10;
+
+  // 地名：2 字时与参考图逐像素一致；更长时先缩字号，缩到 34px 仍放不下就改排在正文上方
+  setSpacing(g, "0px");
+  if (!S.title) { /* 地名留空：不画标题 */ } else {
+  g.font = "400 " + G.title.size + "px " + FONT;
+  var slotW = 132;
+  var rawW = g.measureText(S.title).width * G.title.sx;
+  var tSize = G.title.size;
+  var stacked = false;
+  if (rawW > slotW){
+    tSize = G.title.size * slotW / rawW;
+    if (tSize < 34) stacked = true;
+  }
+  g.fillStyle = COL.text;
+  if (stacked){
+    g.save();
+    g.font = "400 46px " + FONT;
+    var w2 = g.measureText(S.title).width;
+    var s2 = w2 > 1120 ? 1120 / w2 : 1;
+    g.translate(G.title.x, G.body.yTop - 30);
+    g.scale(s2, 1);
+    g.fillText(S.title, 0, 0);
+    g.restore();
+  } else {
+    g.save();
+    g.translate(G.title.x, G.title.y);
+    g.scale(G.title.sx, 1);
+    g.font = "400 " + tSize + "px " + FONT;
+    g.fillText(S.title, 0, 0);
+    g.restore();
+  }
+  }
+
+  // 正文：自动缩到 4 行内
+  var maxLines = 4, size = G.body.size, lines = [];
+  if (!S.desc) { g.restore(); return; }
+  for (var s = 0; s < 6; s++){
+    g.font = "400 " + size + "px " + FONT;
+    setSpacing(g, "0.2px");
+    lines = wrapText(g, S.desc, G.body.maxW);
+    if (lines.length <= maxLines) break;
+    size *= 0.955;
+  }
+  if (lines.length > maxLines){
+    lines = lines.slice(0, maxLines);
+    lines[maxLines-1] = lines[maxLines-1].replace(/.$/, "") + "…";
+  }
+  window.__arkLines = lines;
+  g.font = "400 " + size + "px " + FONT;
+  g.fillStyle = "rgba(255,255,255,.90)";
+  for (var i=0;i<lines.length;i++){
+    g.fillText(lines[i], G.body.x, G.body.yTop + i * G.body.pitch);
+  }
+  g.restore();
+}
+
+function drawTopRight(g){
+  g.save();
+  g.textBaseline = "alphabetic"; g.textAlign = "right";
+  g.font = "400 " + G.icp.size + "px " + FONT;
+  setSpacing(g, "0.4px");
+  g.fillStyle = COL.textDim;
+  g.fillText(S.icp, G.icp.x, G.icp.y);
+  g.restore();
+}
+
+function drawVersion(g){
+  g.save();
+  g.textBaseline = "alphabetic"; g.textAlign = "left";
+  g.translate(G.ver.x, G.ver.y);
+  g.transform(1, 0, -0.06, 1, 0, 0);   // 轻微右倾约 3.4°，对齐原版
+  g.font = "400 " + G.ver.size + "px " + LAT;
+  setSpacing(g, "0.6px");
+  g.fillStyle = "rgba(255,255,255,.47)";
+  g.fillText(S.ver, 0, 0);
+  g.restore();
+}
+
+function drawUI(g){
+  if (!S.ui) return;
+  drawPills(g);
+  drawVersion(g);
+  drawTopRight(g);
+  drawTitleAndBody(g);
+  if (S.badge) drawBadge(g);
+  if (S.start) drawDiamond(g);
+}
+
+/* ================= 主流程 ================= */
+function render(k){
+  k = k || PREVIEW_K;
+  cv.width  = Math.round(REF_W * k);
+  cv.height = Math.round(REF_H * k);
+  var g = ctx;
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,cv.width,cv.height);
+  g.save();
+  g.scale(k, k);
+  drawPhotoLayer(g, k);
+  if (S.mTop)    maskTop(g);
+  if (S.mBottom) maskBottom(g);
+  if (S.mVig)    maskVignette(g);
+  if (S.mGrain)  grainWash(g);
+  drawUI(g);
+  g.restore();
+}
+
+function schedule(){
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(function(){ pending = false; render(); });
+}
+
+/* ================= 交互 ================= */
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 1600);
+}
+
+function bindRange(id, key){
+  var el = document.getElementById(id), out = document.getElementById("v_" + id);
+  function upd(){
+    var v = parseFloat(el.value);
+    S[key] = /strength|contrast|cool|sat|grain/.test(key) ? v/100 : v/100;
+    if (out) out.textContent = (key === "strength") ? v + "%" : (key === "exp" ? v : v);
+    schedule();
+  }
+  el.addEventListener("input", upd); upd();
+}
+["strength","contrast","cool","sat","exp","grain"].forEach(function(id){ bindRange(id, id); });
+
+function bindText(id, key){
+  var el = document.getElementById(id);
+  el.addEventListener("input", function(){ S[key] = el.value; schedule(); });
+}
+[["title","title"],["desc","desc"]].forEach(function(p){ bindText(p[0], p[1]); });
+S.desc = document.getElementById("desc").value;
+
+/* ---------- 城市预设 ---------- */
+var CITIES = window.AK_PRESETS || [];
+var cityBox = document.getElementById("cities");
+var cityBtn = document.getElementById("btnCity");
+
+CITIES.forEach(function(c){
+  var b = document.createElement("button");
+  b.className = "chip";
+  b.type = "button";
+  b.textContent = c.name || c.title;
+  b.addEventListener("click", function(){
+    var tEl = document.getElementById("title"), dEl = document.getElementById("desc");
+    tEl.value = c.title || c.name || "";
+    dEl.value = c.desc || "";
+    S.title = tEl.value;
+    S.desc = dEl.value;
+    render();
+    cityBox.classList.remove("open");
+    cityBtn.classList.remove("open");
+    cityBtn.textContent = "▾";
+    toast("已套用：" + (c.name || c.title || ""));
+  });
+  cityBox.appendChild(b);
+});
+
+cityBtn.addEventListener("click", function(){
+  var open = cityBox.classList.toggle("open");
+  cityBtn.classList.toggle("open", open);
+  cityBtn.textContent = open ? "▴" : "▾";
+});
+
+function bindSw(id, key){
+  var el = document.getElementById(id);
+  el.addEventListener("click", function(){
+    S[key] = !S[key]; el.classList.toggle("on", S[key]); schedule();
+  });
+}
+[["swTop","mTop"],["swBottom","mBottom"],["swVig","mVig"],["swGrainMask","mGrain"],
+ ["swUI","ui"],["swStart","start"],["swBadge","badge"]].forEach(function(p){ bindSw(p[0],p[1]); });
+
+function loadFile(f){
+  if (!f) return;
+  var url = URL.createObjectURL(f);
+  var im = new Image();
+  im.onload = function(){
+    img = im; S.base = null;
+    document.getElementById("drop").classList.add("hide");
+    URL.revokeObjectURL(url); render();
+  };
+  im.onerror = function(){ toast("这张图浏览器解不开"); URL.revokeObjectURL(url); };
+  im.src = url;
+}
+
+document.getElementById("btnPick").addEventListener("click", function(){ document.getElementById("file").click(); });
+document.getElementById("file").addEventListener("change", function(e){ loadFile(e.target.files && e.target.files[0]); });
+
+["dragenter","dragover"].forEach(function(t){
+  document.addEventListener(t, function(e){ e.preventDefault(); document.body.classList.add("dragover"); });
+});
+["dragleave","drop"].forEach(function(t){
+  document.addEventListener(t, function(e){ e.preventDefault(); document.body.classList.remove("dragover"); });
+});
+document.addEventListener("drop", function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+/* 示例底图 */
+document.getElementById("btnSample").addEventListener("click", function(){
+  var c = document.createElement("canvas"); c.width = 1600; c.height = 1200;
+  var g = c.getContext("2d");
+  var sky = g.createLinearGradient(0,0,0,1200);
+  sky.addColorStop(0,"#8ea2b2"); sky.addColorStop(.42,"#c2cbd1"); sky.addColorStop(1,"#dfe3e4");
+  g.fillStyle = sky; g.fillRect(0,0,1600,1200);
+  var rnd = 20260101;
+  function R(){ rnd = (rnd*1103515245 + 12345) & 0x7fffffff; return rnd/0x7fffffff; }
+  for (var layer=0; layer<3; layer++){
+    g.fillStyle = "rgba(24,34,44," + (0.16 + layer*0.24) + ")";
+    var base = 620 + layer*130, x = -40;
+    while (x < 1640){ var bw = 40 + R()*90, bh = 90 + R()*(430 - layer*80);
+      g.fillRect(x, base-bh, bw, bh+700); x += bw + 6 + R()*16; }
+  }
+  g.fillStyle = "rgba(18,26,34,.9)"; g.fillRect(760, 150, 15, 600);
+  g.beginPath(); g.arc(767,146,27,0,Math.PI*2); g.fill();
+  g.fillStyle = "rgba(8,12,18,.96)";
+  g.beginPath(); g.moveTo(0,1080); g.lineTo(250,900); g.lineTo(430,980); g.lineTo(700,860);
+  g.lineTo(980,1010); g.lineTo(1300,930); g.lineTo(1600,1060); g.lineTo(1600,1200); g.lineTo(0,1200);
+  g.closePath(); g.fill();
+  var im = new Image();
+  im.onload = function(){ img = im; S.base = null; document.getElementById("drop").classList.add("hide"); render(); };
+  im.src = c.toDataURL("image/jpeg", 0.93);
+});
+
+/* 恢复默认 */
+document.getElementById("btnReset").addEventListener("click", function(){ location.reload(); });
+
+/* 导出 */
+function exportPNG(scale){
+  var c = document.createElement("canvas");
+  c.width = Math.round(REF_W*scale); c.height = Math.round(REF_H*scale);
+  var g = c.getContext("2d");
+  g.scale(scale, scale);
+  drawPhotoLayer(g, scale);
+  if (S.mTop) maskTop(g);
+  if (S.mBottom) maskBottom(g);
+  if (S.mVig) maskVignette(g);
+  if (S.mGrain) grainWash(g);
+  drawUI(g);
+  try { c.getContext("2d").getImageData(0,0,1,1); }
+  catch(err){ toast("当前是参考图对照模式，导出会被浏览器拦截；换成你自己拖入的照片即可"); return; }
+  c.toBlob(function(blob){
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "arknights-title-" + Date.now() + ".png";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    toast("已导出");
+  }, "image/png");
+}
+document.getElementById("btnExport1").addEventListener("click", function(){ exportPNG(1); });
+document.getElementById("btnExport2").addEventListener("click", function(){ exportPNG(2); });
+
+/* ================= 字体 ================= */
+function loadFonts(){
+  fetch("assets/fonts/manifest.json").then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
+    if (!m) return;
+    var list = m.fonts || m;
+    if (!Array.isArray(list)) return;
+    list.forEach(function(f){
+      if (!f || !f.file || !f.family) return;
+      try {
+        var ff = new FontFace(f.family, "url(assets/fonts/" + f.file + ")", { weight: String(f.weight || 400) });
+        ff.load().then(function(l){ document.fonts.add(l); render(); }).catch(function(){});
+      } catch(e){}
+    });
+  }).catch(function(){});
+}
+
+/* ================= 调试接口 ================= */
+window.__ark = {
+  state: S,
+  G: G,
+  setBase: function(url){
+    return new Promise(function(res, rej){
+      var im = new Image();
+      im.onload = function(){ S.base = im; img = null; render(); res(true); };
+      im.onerror = rej;
+      im.src = url;
+    });
+  },
+  set: function(obj){ Object.assign(S, obj); render(); },
+  setPhoto: function(url){
+    return new Promise(function(res, rej){
+      var im = new Image();
+      im.onload = function(){ img = im; S.base = null;
+        document.getElementById("drop").classList.add("hide"); render(); res(true); };
+      im.onerror = rej;
+      im.src = url;
+    });
+  },
+  renderAt: function(scale){
+    var c = document.createElement("canvas");
+    c.width = Math.round(REF_W*scale); c.height = Math.round(REF_H*scale);
+    var g = c.getContext("2d");
+    g.scale(scale, scale);
+    drawPhotoLayer(g, scale);
+    if (S.mTop) maskTop(g);
+    if (S.mBottom) maskBottom(g);
+    if (S.mVig) maskVignette(g);
+    if (S.mGrain) grainWash(g);
+    drawUI(g);
+    return c.toDataURL("image/png");
+  }
+};
+
+render();
+})();
+</script>
+</body>
+</html>

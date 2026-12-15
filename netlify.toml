@@ -1,0 +1,8 @@
+# Netlify / Cloudflare Pages 用：纯静态，无需构建
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
